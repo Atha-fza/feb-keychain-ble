@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FebKeychain BLE Controller</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0b0f19;
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 380px;
+      background: #141b2d;
+      border: 1px solid #26314d;
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.25rem;
+      text-align: center;
+      color: #38bdf8;
+    }
+    .status {
+      text-align: center;
+      font-size: 0.85rem;
+      color: #94a3b8;
+      margin-bottom: 20px;
+    }
+    .status span {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: #f87171;
+      font-weight: 600;
+    }
+    .status.connected span {
+      color: #4ade80;
+    }
+    button {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 15px 18px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.2s ease;
+      margin-bottom: 12px;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-connect {
+      background: #2563eb;
+      color: #fff;
+    }
+    .btn-power {
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #fff;
+      font-size: 1.05rem;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .btn-before {
+      background: #6366f1;
+      color: #eef2ff;
+      margin-bottom: 0;
+    }
+    .btn-mode {
+      background: #0ea5e9;
+      color: #082f49;
+      margin-bottom: 0;
+    }
+    .btn-click {
+      background: #22c55e;
+      color: #052e16;
+      margin-bottom: 0;
+    }
+    .hint {
+      margin-top: 16px;
+      font-size: 0.78rem;
+      color: #64748b;
+      text-align: center;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>FebKeychain-BLE</h1>
+    <div id="statusBox" class="status">Status: <span id="statusText">Terputus</span></div>
+
+    <button id="btnConnect" class="btn-connect">Hubungkan BLE</button>
+    <button id="btnPower" class="btn-power" disabled>Saklar Layar ON / OFF</button>
+
+    <div class="row">
+      <button id="btnBefore" class="btn-before" disabled>Before Mode</button>
+      <button id="btnNext" class="btn-mode" disabled>Next Mode</button>
+    </div>
+
+    <button id="btnClick" class="btn-click" disabled>Klik / Aksi</button>
+
+    <div id="logText" class="hint">
+      Buka via Chrome (HTTPS / localhost), lalu tekan <b>Hubungkan BLE</b>.
+    </div>
+  </div>
+
+  <script>
+    const DEVICE_NAME = "FebKeychain-BLE";
+    const SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+    const CHAR_TOGGLE_UUID = "6e400004-b5a3-f393-e0a9-e50e24dcca9e";
+
+    let bleDevice = null;
+    let toggleChar = null;
+    const encoder = new TextEncoder();
+
+    const btnConnect = document.getElementById("btnConnect");
+    const btnPower   = document.getElementById("btnPower");
+    const btnBefore  = document.getElementById("btnBefore");
+    const btnNext    = document.getElementById("btnNext");
+    const btnClick   = document.getElementById("btnClick");
+    const statusBox  = document.getElementById("statusBox");
+    const statusText = document.getElementById("statusText");
+    const logText    = document.getElementById("logText");
+
+    function setConnectedUI(connected) {
+      statusBox.classList.toggle("connected", connected);
+      statusText.textContent = connected ? "Terhubung" : "Terputus";
+      btnConnect.textContent = connected ? "Putuskan Koneksi" : "Hubungkan BLE";
+      btnPower.disabled  = !connected;
+      btnBefore.disabled = !connected;
+      btnNext.disabled   = !connected;
+      btnClick.disabled  = !connected;
+    }
+
+    async function sendCmd(cmd, label) {
+      if (!toggleChar) return;
+      try {
+        await toggleChar.writeValue(encoder.encode(cmd));
+        logText.textContent = `Perintah terkirim: ${label}`;
+      } catch (err) {
+        logText.textContent = `Gagal kirim: ${err.message}`;
+      }
+    }
+
+    btnConnect.addEventListener("click", async () => {
+      if (bleDevice && bleDevice.gatt.connected) {
+        bleDevice.gatt.disconnect();
+        return;
+      }
+
+      if (!navigator.bluetooth) {
+        logText.textContent = "Browser ini tidak mendukung Web Bluetooth. Gunakan Google Chrome.";
+        return;
+      }
+
+      try {
+        logText.textContent = "Mencari FebKeychain-BLE...";
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ name: DEVICE_NAME }],
+          optionalServices: [SERVICE_UUID]
+        });
+
+        bleDevice.addEventListener("gattserverdisconnected", () => {
+          toggleChar = null;
+          setConnectedUI(false);
+          logText.textContent = "Koneksi terputus.";
+        });
+
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        toggleChar = await service.getCharacteristic(CHAR_TOGGLE_UUID);
+
+        setConnectedUI(true);
+        logText.textContent = "Siap! Tinggal tekan tombol di atas.";
+      } catch (err) {
+        logText.textContent = `Batal / Error: ${err.message}`;
+      }
+    });
+
+    btnPower.addEventListener("click",  () => sendCmd("1", "Saklar Layar ON/OFF"));
+    btnBefore.addEventListener("click", () => sendCmd("B", "Before Mode"));
+    btnNext.addEventListener("click",   () => sendCmd("N", "Next Mode"));
+    btnClick.addEventListener("click",  () => sendCmd("K", "Klik / Aksi"));
+  </script>
+</body>
+</html>
