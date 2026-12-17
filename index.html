@@ -34,11 +34,12 @@
       position: relative;
       z-index: 1;
       width: 100%;
-      height: 100dvh;
+      min-height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 16px;
+      overflow-y: auto;
     }
 
     .hidden {
@@ -54,7 +55,7 @@
       -webkit-backdrop-filter: blur(4px);
       border: 1px solid rgba(167, 139, 250, 0.28);
       border-radius: 22px;
-      padding: 24px;
+      padding: 20px;
     }
 
     h1 {
@@ -78,18 +79,28 @@
       margin-bottom: 12px;
     }
 
-    .pass-input {
+    .pass-input,
+    .custom-input {
       width: 100%;
-      padding: 13px 46px 13px 14px;
       border-radius: 14px;
       border: 1px solid #2c3e7a;
       background: rgba(9, 13, 34, 0.88);
       color: #f8fafc;
-      font-size: 0.98rem;
       outline: none;
     }
 
-    .pass-input:focus {
+    .pass-input {
+      padding: 13px 46px 13px 14px;
+      font-size: 0.98rem;
+    }
+
+    .custom-input {
+      padding: 10px 12px;
+      font-size: 0.9rem;
+    }
+
+    .pass-input:focus,
+    .custom-input:focus {
       border-color: #c084fc;
     }
 
@@ -130,7 +141,7 @@
       text-align: center;
       font-size: 0.85rem;
       color: #94a3b8;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
     }
 
     .status span {
@@ -150,14 +161,14 @@
     button {
       width: 100%;
       border-radius: 14px;
-      padding: 14px 18px;
-      font-size: 1rem;
+      padding: 12px 16px;
+      font-size: 0.96rem;
       font-weight: 700;
       cursor: pointer;
       border: 1px solid transparent;
       border-bottom-width: 3px;
       transition: transform 0.07s ease, opacity 0.2s ease, background 0.14s ease, border-bottom-width 0.07s ease, color 0.14s ease;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
       touch-action: manipulation;
     }
 
@@ -188,7 +199,7 @@
       border-color: #fb7185;
       border-bottom-color: #2c0714;
       color: #ffe4e6;
-      font-size: 1.05rem;
+      font-size: 1rem;
     }
 
     .btn-power:active:not(:disabled),
@@ -246,7 +257,7 @@
       border-color: #f472b6;
       border-bottom-color: #30091f;
       color: #fce7f3;
-      margin-bottom: 0;
+      margin-bottom: 12px;
     }
 
     .btn-click:active:not(:disabled),
@@ -257,8 +268,50 @@
       color: #ffffff;
     }
 
+    .custom-box {
+      padding: 12px;
+      border-radius: 16px;
+      background: rgba(9, 13, 34, 0.62);
+      border: 1px solid rgba(244, 114, 182, 0.25);
+      margin-bottom: 8px;
+    }
+
+    .custom-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #f9a8d4;
+      margin-bottom: 8px;
+      letter-spacing: 0.02em;
+    }
+
+    .custom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .btn-send-txt {
+      background: #3b1764;
+      border-color: #e879f9;
+      border-bottom-color: #220b3d;
+      color: #fae8ff;
+      margin-bottom: 0;
+      padding: 11px 14px;
+      font-size: 0.92rem;
+    }
+
+    .btn-send-txt:active:not(:disabled),
+    .btn-send-txt.is-touched:not(:disabled) {
+      transform: translateY(2px);
+      border-bottom-width: 1px;
+      background: #581c87;
+      color: #ffffff;
+    }
+
     .hint {
-      margin-top: 14px;
+      margin-top: 10px;
       font-size: 0.78rem;
       color: #94a3b8;
       text-align: center;
@@ -313,6 +366,27 @@
       </div>
 
       <button id="btnClick" class="btn-click" type="button" disabled>Klik / Aksi</button>
+
+      <div class="custom-box">
+        <label class="custom-label" for="customLine1">Custom Text (Mode 4 — maks 18 huruf/baris)</label>
+        <div class="custom-grid">
+          <input
+            id="customLine1"
+            class="custom-input"
+            type="text"
+            maxlength="18"
+            placeholder="Baris 1..."
+          />
+          <input
+            id="customLine2"
+            class="custom-input"
+            type="text"
+            maxlength="18"
+            placeholder="Baris 2..."
+          />
+        </div>
+        <button id="btnSendCustomText" class="btn-send-txt" type="button" disabled>Kirim Custom Text</button>
+      </div>
 
       <div id="logText" class="hint">
         Buka via Chrome (HTTPS / localhost), lalu tekan <b>Hubungkan BLE</b>.
@@ -461,6 +535,9 @@
     const btnBefore  = document.getElementById("btnBefore");
     const btnNext    = document.getElementById("btnNext");
     const btnClick   = document.getElementById("btnClick");
+    const customLine1Input = document.getElementById("customLine1");
+    const customLine2Input = document.getElementById("customLine2");
+    const btnSendCustomText = document.getElementById("btnSendCustomText");
     const statusBox  = document.getElementById("statusBox");
     const statusText = document.getElementById("statusText");
     const logText    = document.getElementById("logText");
@@ -516,6 +593,7 @@
       btnBefore.disabled = !connected;
       btnNext.disabled   = !connected;
       btnClick.disabled  = !connected;
+      btnSendCustomText.disabled = !connected;
     }
 
     function sendCmd(cmd, label) {
@@ -523,6 +601,20 @@
       nudgeBackground();
       writeQueue.push({ cmd, label });
       flushQueue();
+    }
+
+    function sendCustomText() {
+      const l1 = customLine1Input.value.trim().slice(0, 18);
+      const l2 = customLine2Input.value.trim().slice(0, 18);
+
+      if (!l1 && !l2) {
+        logText.textContent = "Isi minimal satu baris teks dulu.";
+        return;
+      }
+
+      const payload = `TXT:${l1}|${l2}`;
+      const preview = [l1, l2].filter(Boolean).join(" / ");
+      sendCmd(payload, `Custom Text (${preview})`);
     }
 
     async function flushQueue() {
@@ -603,6 +695,16 @@
     btnBefore.addEventListener("click", () => sendCmd("B", "Before Mode"));
     btnNext.addEventListener("click",   () => sendCmd("N", "Next Mode"));
     btnClick.addEventListener("click",  () => sendCmd("K", "Klik / Aksi"));
+    btnSendCustomText.addEventListener("click", sendCustomText);
+
+    [customLine1Input, customLine2Input].forEach((input) => {
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !btnSendCustomText.disabled) {
+          e.preventDefault();
+          sendCustomText();
+        }
+      });
+    });
   </script>
 </body>
 </html>
