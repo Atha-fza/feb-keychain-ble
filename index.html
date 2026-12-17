@@ -157,7 +157,7 @@
       color: #f9a8d4;
     }
 
-    /* Keterangan Mode Aktif */
+    /* Keterangan Mode Aktif & Sub-Item */
     .mode-banner {
       display: flex;
       align-items: center;
@@ -184,9 +184,16 @@
       color: #f9a8d4;
     }
 
+    .mode-sub-text {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #e2e8f0;
+      margin-top: 2px;
+    }
+
     .mode-action-hint {
-      font-size: 0.73rem;
-      color: #cbd5e1;
+      font-size: 0.72rem;
+      color: #94a3b8;
       margin-top: 2px;
     }
 
@@ -403,8 +410,9 @@
 
       <div class="mode-banner" aria-live="polite">
         <div>
-          <div class="mode-label">Mode Aktif di Ganci</div>
+          <div class="mode-label">Mode &amp; Posisi Saat Ini</div>
           <div id="modeNameText" class="mode-name">1. For Feb Notes</div>
+          <div id="modeSubText" class="mode-sub-text">Kartu 1 / 4 • NOTE 01</div>
           <div id="modeActionText" class="mode-action-hint">Aksi: buka/tutup pesan rahasia kartu</div>
         </div>
         <div id="modeBadgeText" class="mode-pill">1 / 4</div>
@@ -577,10 +585,26 @@
     const CHAR_TOGGLE_UUID = "6e400004-b5a3-f393-e0a9-e50e24dcca9e";
 
     const MODES_META = [
-      { name: "1. For Feb Notes", action: "Aksi: buka/tutup pesan rahasia kartu" },
-      { name: "2. My Mood Today", action: "Aksi: boost pulse & partikel mood" },
-      { name: "3. Electrical Engineering", action: "Aksi: glitch toggle ke You're My FEB" },
-      { name: "4. Custom Text", action: "Aksi: efek pulse pada teks custom" }
+      {
+        name: "1. For Feb Notes",
+        action: "Aksi: buka/tutup pesan rahasia kartu",
+        items: ["NOTE 01", "NOTE 02", "NOTE 03", "NOTE 04"]
+      },
+      {
+        name: "2. My Mood Today",
+        action: "Aksi: boost pulse & partikel mood",
+        items: ["WARM SOFT", "NEED REST", "A BIT TIRED", "SO LOVED"]
+      },
+      {
+        name: "3. Electrical Engineering",
+        action: "Aksi: glitch toggle ke You're My FEB",
+        items: ["ELECTRICAL ENG / MY FEB"]
+      },
+      {
+        name: "4. Custom Text",
+        action: "Aksi: efek pulse pada teks custom",
+        items: ["CUSTOM WEB NOTE"]
+      }
     ];
 
     const lockScreen = document.getElementById("lockScreen");
@@ -591,6 +615,7 @@
     const lockMsg = document.getElementById("lockMsg");
 
     const modeNameText = document.getElementById("modeNameText");
+    const modeSubText = document.getElementById("modeSubText");
     const modeActionText = document.getElementById("modeActionText");
     const modeBadgeText = document.getElementById("modeBadgeText");
 
@@ -611,17 +636,30 @@
     let isWriting = false;
     let isConnecting = false;
     let activeModeIdx = 0;
+    let subItemIdx = 0;
     const writeQueue = [];
     const encoder = new TextEncoder();
     const decoder = new TextDecoder();
 
-    function renderModeBanner(idx) {
-      const safeIdx = ((idx % MODES_META.length) + MODES_META.length) % MODES_META.length;
-      activeModeIdx = safeIdx;
-      const meta = MODES_META[safeIdx];
+    function renderModeState(modeIdx, itemIdx = 0) {
+      const safeMode = ((modeIdx % MODES_META.length) + MODES_META.length) % MODES_META.length;
+      const meta = MODES_META[safeMode];
+      const safeItem = Math.max(0, Math.min(meta.items.length - 1, itemIdx));
+
+      activeModeIdx = safeMode;
+      subItemIdx = safeItem;
+
       modeNameText.textContent = meta.name;
       modeActionText.textContent = meta.action;
-      modeBadgeText.textContent = `${safeIdx + 1} / ${MODES_META.length}`;
+      modeBadgeText.textContent = `${safeMode + 1} / ${MODES_META.length}`;
+
+      if (safeMode === 0) {
+        modeSubText.textContent = `Kartu ${safeItem + 1} / ${meta.items.length} • ${meta.items[safeItem]}`;
+      } else if (safeMode === 1) {
+        modeSubText.textContent = `Mood ${safeItem + 1} / ${meta.items.length} • ${meta.items[safeItem]}`;
+      } else {
+        modeSubText.textContent = meta.items[0];
+      }
     }
 
     function applyBleStateMessage(rawMsg) {
@@ -629,12 +667,23 @@
       if (msg.startsWith("MODE:")) {
         const parsed = parseInt(msg.slice(5), 10);
         if (!Number.isNaN(parsed)) {
-          renderModeBanner(parsed);
+          renderModeState(parsed, 0);
+        }
+      } else if (msg.startsWith("NOTE:")) {
+        const parsed = parseInt(msg.slice(5), 10);
+        if (!Number.isNaN(parsed)) {
+          renderModeState(0, parsed);
+        }
+      } else if (msg.startsWith("MOOD:")) {
+        const parsed = parseInt(msg.slice(5), 10);
+        if (!Number.isNaN(parsed)) {
+          renderModeState(1, parsed);
         }
       } else if (msg === "STATE:OFF") {
-        modeActionText.textContent = "Layar sedang OFF (tekan Saklar untuk nyalakan)";
+        modeSubText.textContent = "Layar sedang OFF";
+        modeActionText.textContent = "Tekan Saklar Layar untuk menyalakan kembali";
       } else if (msg === "STATE:ON") {
-        renderModeBanner(activeModeIdx);
+        renderModeState(activeModeIdx, subItemIdx);
       }
     }
 
@@ -688,16 +737,6 @@
     function sendCmd(cmd, label) {
       if (!toggleChar) return;
       nudgeBackground();
-
-      // Update optimistis agar UI langsung terasa responsif
-      if (cmd === "N") {
-        renderModeBanner(activeModeIdx + 1);
-      } else if (cmd === "B") {
-        renderModeBanner(activeModeIdx - 1);
-      } else if (cmd.startsWith("TXT:")) {
-        renderModeBanner(3);
-      }
-
       writeQueue.push({ cmd, label });
       flushQueue();
     }
@@ -802,7 +841,7 @@
       }
     }
 
-    renderModeBanner(0);
+    renderModeState(0, 0);
 
     btnConnect.addEventListener("click", handleConnectToggle);
     btnPower.addEventListener("click",  () => sendCmd("1", "Saklar Layar ON/OFF"));
